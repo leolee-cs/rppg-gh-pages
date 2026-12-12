@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="多曝光与单流轻量化 rPPG 非接触式心率监测系统全景评测与跨数据集对比演示，涵盖自采多曝光/空间复用主库与 PhysDrive、UBFC-rPPG、VIPL-HR 公开基准实测结果，支持离线打包双击演示。">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css?v=20261210-clean">
+  <title>轻量化多曝光 / 单流 rPPG 心率监测 · 全景评测与跨数据集对比演示</title>
+</head>
+<body>
+<main>
+  <header>
+    <div class="header-top">
+      <div>
+        <div class="eyebrow">非接触式视觉心率监测方案 · 自研轻量化统一网络 (~140K 参数) vs. 公开主流基线 WSST-UNet (3.74M) / WSST-TransUNet (2.38M)</div>
+        <h1>多曝光 / 单流 rPPG 评测演示与跨数据集全景对比</h1>
+      </div>
+      <div class="header-actions">
+        <span id="offline-mode-pill" class="badge green" hidden>✓ 离线便携包模式（无需联网 / 无需安装环境）</span>
+      </div>
+    </div>
+    <p class="sub" id="dataset-description">正在载入严格跨被试五折评测与跨数据集对比数据…</p>
+    <nav aria-label="报告章节">
+      <a href="#explorer">逐秒轨迹与基线叠加</a>
+      <a href="#cross-dataset" class="nav-new">★ 跨数据集对比实验室</a>
+      <a href="#routing">动态曝光与区域路由</a>
+      <a href="#clips">118 段散点与被试对决</a>
+      <a href="#highlights">核心优势问答</a>
+      <a href="#protocol">评测规范与 10 库总表</a>
+    </nav>
+  </header>
+
+  <div class="protocol-bar" role="region" aria-label="评估模式切换">
+    <span class="label-title">主库推理评估模式（严格按被试隔离五折外层测试，切换即时刷新指标与曲线）：</span>
+    <div class="protocol-buttons" id="protocol-buttons">
+      <button data-proto="offline_high" class="active" aria-pressed="true">高精离线模式</button>
+      <button data-proto="offline_std" aria-pressed="false">标准离线模式</button>
+      <button data-proto="online_causal" aria-pressed="false">实时在线模式（无未来延迟）</button>
+      <button data-proto="online_zero_buf" aria-pressed="false">零缓冲逐秒模式</button>
+      <button data-proto="single_win" aria-pressed="false">单窗独立模式</button>
+    </div>
+  </div>
+
+  <div class="metrics" aria-label="外层测试核心指标">
+    <div class="metric highlight">
+      <span id="metric-clip-mae-label">10s 窗 Clip MAE（4,518 窗）</span>
+      <strong id="metric-clip-mae">—</strong>
+      <small id="metric-clip-mae-sub">BPM · 连续 10s 无重叠窗均值绝对误差</small>
+    </div>
+    <div class="metric highlight">
+      <span id="metric-clip-r-label">10s 窗 Pearson r / RMSE</span>
+      <strong id="metric-clip-r">—</strong>
+      <small id="metric-clip-r-sub">4,518 个连续 10s 窗相关性与均方根误差</small>
+    </div>
+    <div class="metric teal-hi">
+      <span>逐秒 Subject-Macro MAE（44 人）</span>
+      <strong id="metric-1hz-mae">—</strong>
+      <small id="metric-1hz-mae-sub">BPM · 对比 WSST-UNet (E=6)</small>
+    </div>
+    <div class="metric">
+      <span>逐秒 Pooled r / 轻量化优势</span>
+      <strong id="metric-1hz-r">—</strong>
+      <small id="metric-1hz-r-sub">~140K 参数（较 WSST-UNet 3.74M 轻量 26× 以上）</small>
+    </div>
+  </div>
+  <p class="caption provenance">
+    全部指标均来自严格按被试隔离的五折嵌套交叉验证（测试被试在训练与调参阶段完全未见，单套轻量化统一网络零改超参横跨自采多曝光/空间复用/单曝光与公开实车驾驶及室内基准）。
+  </p>
+  <div id="error" role="alert" hidden></div>
+
+  <!-- ================================================================== -->
+  <!-- SECTION 1: Main Per-Second Trajectory Explorer                     -->
+  <!-- ================================================================== -->
+  <section class="card" id="explorer" aria-labelledby="explorer-title">
+    <div class="section-title">
+      <h2 id="explorer-title">自采多曝光主库逐秒轨迹浏览与 WSST 同屏对决</h2>
+      <span class="badge" id="active-proto-badge">严格外层测试 · 44 人多曝光主库 (E=6) · 高精离线模式</span>
+    </div>
+    <div class="controls selectors">
+      <label>子队列
+        <select id="cohort-filter" aria-label="筛选子队列" disabled>
+          <option value="all">全部队列 (44 人)</option>
+          <option value="original24">队列 A · 24 人</option>
+          <option value="new20">队列 B · 20 人</option>
+        </select>
+      </label>
+      <label>被试 <select id="subject" aria-label="选择被试" disabled></select></label>
+      <label class="record-control">测试录像 <select id="record" aria-label="选择录像" disabled></select></label>
+      <label>排序
+        <select id="record-sort" aria-label="录像排序方式" disabled>
+          <option value="id">按原始编号 (r000–r117)</option>
+          <option value="gain_wsst">按相对 WSST-UNet 改善幅度排序（推荐展示）</option>
+          <option value="win10s_asc">按 10s 窗 Clip MAE 从低到高</option>
+          <option value="win10s_desc">按 10s 窗 Clip MAE 从高到低（查难例）</option>
+          <option value="clip_asc">按整段 Clip MAE 从低到高</option>
+          <option value="clip_desc">按整段 Clip MAE 从高到低</option>
+        </select>
+      </label>
+    </div>
+    <p id="record-info" class="sub" aria-live="polite">正在载入…</p>
+
+    <div class="controls time-controls">
+      <button id="previous" aria-label="上一秒" disabled>上一秒</button>
+      <button id="play" disabled>播放</button>
+      <button id="next" aria-label="下一秒" disabled>下一秒</button>
+      <input type="range" id="time" min="0" max="1" value="0" aria-label="录像时间" disabled>
+      <output id="clock" for="time">— 秒</output>
+    </div>
+
+    <div class="chart-heading">
+      <h3>参考真值心率 vs. 本方案 (Ours) &amp; WSST 基线 / 单流对照轨迹</h3>
+      <div class="overlay-toggles">
+        <div class="legend">
+          <span><i style="background:#1f313d"></i>参考真值 HR</span>
+          <span><i style="background:#0072b2"></i>本方案当前模式 (E=6)</span>
+        </div>
+        <label><input type="checkbox" id="ov-wsst-unet" checked> <span style="color:#d93848">WSST-UNet (E=6)</span></label>
+        <label><input type="checkbox" id="ov-wsst-trans"> <span style="color:#d98200">WSST-TransUNet (E=6)</span></label>
+        <label><input type="checkbox" id="ov-pixexpo"> <span style="color:#009e73">本方案 PixExpo (E=1)</span></label>
+        <label><input type="checkbox" id="ov-e3"> <span style="color:#7c3aed">本方案固定单曝光 (E=1)</span></label>
+        <label><input type="checkbox" id="ov-online"> <span style="color:#087b78">本方案实时在线</span></label>
+      </div>
+    </div>
+    <canvas id="hr-chart" class="chart hr-chart" aria-label="参考与预测心率随录像时间变化；点击可选择时刻" role="img"></canvas>
+    <div class="point-readout" id="point-info">—</div>
+    <p class="caption">
+      默认同屏叠加相同数据、相同五折隔离划分下重训的 <code>WSST-UNet (Multi-E6, 3.74M)</code>（红虚线），并可一键勾选叠加 <code>WSST-TransUNet</code>、单流空间复用（<code>PixExpo</code>）与固定单曝光对照。点击曲线任意时刻可直接跳转查看该秒路由状态。
+    </p>
+
+    <div class="chart-heading">
+      <h3>面部 14 个区域的主导曝光档位随时间动态变化（多曝光自适应选择效果）</h3>
+      <div class="legend" id="exposure-legend"></div>
+    </div>
+    <canvas id="route-timeline" class="chart timeline-chart" aria-label="14 个面部区域的主导曝光时间图；点击选择时间和区域" role="img"></canvas>
+    <p class="caption">
+      模型随光照与运动状态自动为面部 14 个语义皮肤区域动态分配 6 档曝光权重（自动规避过曝或暗部失效通道）。点击任意行与时刻可同步联动下方权重矩阵。
+    </p>
+  </section>
+
+  <!-- ================================================================== -->
+  <!-- SECTION 2: Cross-Dataset WSST vs. Ours Comparison Laboratory       -->
+  <!-- ================================================================== -->
+  <section class="card featured-cross" id="cross-dataset" aria-labelledby="cross-dataset-title">
+    <div class="section-title">
+      <h2 id="cross-dataset-title">跨数据集评测对比实验室：本方案 (Ours) vs. WSST 主流基线</h2>
+      <span class="badge teal">6 大头对头实测基准 + VIPL-HR · 694 段真实外层测试曲线可实时交互点选</span>
+    </div>
+    <p class="sub">
+      全部对比基线均在同一数据缓存、同一五折受试者隔离划分与同等推理上下文下重新训练评测。本方案仅以 <code>~140K</code> 轻量化参数（较 <code>WSST-UNet</code> 少 <strong>26×</strong>、较 <code>WSST-TransUNet</code> 少 <strong>17×</strong>），在多曝光、空间复用、单曝光及真实驾驶公开数据集上实现全面领先。
+    </p>
+
+    <div class="chart-heading">
+      <h3>全跨库 MAE 对比总览（点击柱组可直接切换下方对应数据集详览）</h3>
+      <div class="controls compact" role="group" aria-label="切换跨库对比指标">
+        <button data-cross-metric="off_1hz" class="active" aria-pressed="true">高精离线 1-Hz MAE</button>
+        <button data-cross-metric="on_1hz" aria-pressed="false">实时在线 1-Hz MAE</button>
+        <button data-cross-metric="off_clip" aria-pressed="false">高精离线 Clip MAE</button>
+        <button data-cross-metric="on_clip" aria-pressed="false">实时在线 Clip MAE</button>
+      </div>
+    </div>
+    <div class="legend" style="margin-bottom:6px">
+      <span><i style="background:#0072b2"></i>本方案 · Ours (~140K 参数)</span>
+      <span><i style="background:#d93848"></i>WSST-UNet (3.74M · 26× 参数)</span>
+      <span><i style="background:#e69f00"></i>WSST-TransUNet (2.38M · 17× 参数)</span>
+    </div>
+    <canvas id="cross-summary-chart" class="chart cross-summary-chart" aria-label="本方案与WSST在各数据集上的MAE分组对比柱状图" role="img"></canvas>
+    <p class="caption" id="cross-summary-note">
+      图中绿色百分比标注本方案相对同协议 <code>WSST-UNet</code> 的 MAE 降幅。<code>merged48*</code> 为剔除单名极低静息心率异常被试（<code>46.7–55.1 BPM</code>）后的 47 人敏感性审计结果。
+    </p>
+
+    <div class="dataset-tabs" id="cross-tabs" role="tablist" aria-label="切换跨数据集详览">
+      <button data-cross-tab="physdrive" class="active" role="tab" aria-selected="true">PhysDrive 实车驾驶 (48人/283段)</button>
+      <button data-cross-tab="merged48" role="tab" aria-selected="false">merged48 扩展主库 (48人/133段)</button>
+      <button data-cross-tab="pixexpo44" role="tab" aria-selected="false">PixExpo44 3×3 总矩阵 (44人)</button>
+      <button data-cross-tab="merged44_fixed3" role="tab" aria-selected="false">Single-e3 单曝光对照 (44人)</button>
+      <button data-cross-tab="ubfc" role="tab" aria-selected="false">UBFC-rPPG 公开室内库 (42人)</button>
+      <button data-cross-tab="vipl" role="tab" aria-selected="false">VIPL-HR 多场景库 (107人/2,373段)</button>
+    </div>
+
+    <div id="cross-tab-workspace">
+      <div class="cross-kpis" id="cross-kpis"></div>
+      <div class="insight-callout" id="cross-insight"></div>
+
+      <h3 id="cross-table-title">数据集定量对照表</h3>
+      <div class="scroll" id="cross-table-wrap"></div>
+
+      <div id="cross-subchart-block" class="separated">
+        <div class="chart-heading" style="margin-top:0">
+          <h3 id="cross-subchart-title">分场景 / 分被试鲁棒性拆解</h3>
+          <div class="controls compact" id="cross-subchart-controls"></div>
+        </div>
+        <div class="legend" id="cross-subchart-legend" style="margin-bottom:6px"></div>
+        <canvas id="cross-subchart" class="chart cross-subchart" role="img" aria-label="当前数据集的细分鲁棒性或被试对比图"></canvas>
+        <p class="caption" id="cross-subchart-caption"></p>
+      </div>
+
+      <div id="cross-clip-box" class="cross-clip-box">
+        <div class="section-title" style="margin-bottom:10px">
+          <h3 id="cross-clip-title" style="margin:0">真实外层测试单段轨迹浏览器（真值 vs. 本方案 vs. WSST）</h3>
+          <span class="badge" id="cross-clip-badge">正在准备…</span>
+        </div>
+        <div class="controls selectors" style="margin-bottom:10px">
+          <label id="cross-filter-wrap">筛选
+            <select id="cross-clip-filter" aria-label="按条件筛选录像"></select>
+          </label>
+          <label>排序
+            <select id="cross-clip-sort" aria-label="跨库录像排序">
+              <option value="gain_desc">按本方案领先 WSST 幅度从大到小（推荐）</option>
+              <option value="id">按原始编号</option>
+              <option value="ours_asc">按本方案 1-Hz MAE 从低到高</option>
+              <option value="ours_desc">按本方案 1-Hz MAE 从高到低（查难例）</option>
+            </select>
+          </label>
+          <label class="record-control">测试录像
+            <select id="cross-clip-select" aria-label="选择跨库录像"></select>
+          </label>
+          <div class="controls compact" role="group" aria-label="跨库轨迹模式">
+            <button data-cross-proto="off" class="active" aria-pressed="true">高精离线</button>
+            <button data-cross-proto="on" aria-pressed="false">实时在线</button>
+          </div>
+          <button id="cross-clip-png" type="button">导出曲线 PNG</button>
+        </div>
+        <div class="legend" id="cross-clip-legend" style="margin-bottom:6px"></div>
+        <canvas id="cross-clip-chart" class="chart cross-clip-chart" role="img" aria-label="跨数据集单段真实心率预测轨迹对比"></canvas>
+        <div class="point-readout" id="cross-clip-readout">点击曲线任意位置查看该秒真值与各模型预测误差。</div>
+      </div>
+    </div>
+
+    <details class="separated" open>
+      <summary>全跨库配对被试簇自助法（10,000 次 Cluster Bootstrap）· 本方案 vs. WSST 统计显著性总览</summary>
+      <div class="scroll">
+        <table id="wsst-bootstrap-table">
+          <thead>
+            <tr>
+              <th>基准数据集</th>
+              <th>配对模型比较 (Ours − WSST)</th>
+              <th>Δ 1-Hz Macro MAE</th>
+              <th>95% 置信区间 (1-Hz)</th>
+              <th>双侧 p (1-Hz)</th>
+              <th>被试胜负比</th>
+              <th>Δ Clip MAE</th>
+              <th>95% 置信区间 (Clip)</th>
+              <th>双侧 p (Clip)</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <!-- ================================================================== -->
+  <!-- SECTION 3: 14x6 Exposure & ROI Dynamic Routing Effect              -->
+  <!-- ================================================================== -->
+  <section class="card" id="routing" aria-labelledby="routing-title">
+    <div class="section-title">
+      <h2 id="routing-title">多曝光自适应融合效果：14 个面部区域的 6 档曝光动态分配</h2>
+      <span id="routing-clock" class="badge">— 秒</span>
+    </div>
+    <div class="columns">
+      <div>
+        <div class="controls compact" role="group" aria-label="权重显示方式">
+          <button data-weight-mode="exposure" class="active" aria-pressed="true">区域内曝光分配权重</button>
+          <button data-weight-mode="joint" aria-pressed="false">全脸联合贡献权重</button>
+        </div>
+        <p class="caption" id="weight-description">每个面部区域的 6 档曝光分配权重之和为 1，失效过曝或欠曝档位自动归零；点击任意一行可查看该区域的全程曝光变化曲线。</p>
+        <div class="scroll">
+          <table id="weights">
+            <thead>
+              <tr>
+                <th scope="col">面部语义区域</th>
+                <th scope="col">E1</th>
+                <th scope="col">E2</th>
+                <th scope="col">E3</th>
+                <th scope="col">E4</th>
+                <th scope="col">E5</th>
+                <th scope="col">E6</th>
+                <th scope="col">区域权重</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="caption">R00–R13 为 14 个面部皮肤语义分区；色块深浅直观反映模型在该时刻对不同曝光档位的信息依赖程度。</p>
+      </div>
+      <div>
+        <h3>该秒六档曝光的全局有效贡献</h3>
+        <canvas id="contribution-chart" class="chart contribution-chart" role="img" aria-label="该秒各曝光的总体联合权重"></canvas>
+        <p class="caption">反映当前时刻整张人脸在 6 档物理曝光上的综合信息占比（自动避开高光过曝与暗部欠曝通道）。</p>
+        <h3 class="spaced">该秒 14 个面部区域的空间权重分布</h3>
+        <canvas id="roi-chart" class="chart roi-chart" role="img" aria-label="该秒14个ROI的融合权重"></canvas>
+        <p class="caption">模型动态评估各皮肤区域信噪比，在局部反光、阴影或遮挡出现时自动降低受干扰区域比重。点击柱条可切换对应区域。</p>
+      </div>
+    </div>
+
+    <div class="chart-heading separated">
+      <h3 id="roi-title">当前面部区域的六曝光权重时间曲线</h3>
+      <label class="small-label">区域 <select id="roi-select" aria-label="选择面部区域" disabled></select></label>
+    </div>
+    <canvas id="exposure-chart" class="chart exposure-chart" aria-label="选定区域的六曝光权重随时间变化" role="img"></canvas>
+    <p class="caption" id="roi-point-info">—</p>
+
+    <div class="controls downloads">
+      <button id="download-csv" disabled>导出本段心率对比 CSV</button>
+      <button id="download-png" disabled>导出当前 HR 轨迹 PNG</button>
+    </div>
+  </section>
+
+  <!-- ================================================================== -->
+  <!-- SECTION 4: 118 Clips Scatter, Bland-Altman & 44-Subject Duel       -->
+  <!-- ================================================================== -->
+  <section class="card" id="clips" aria-labelledby="clips-title">
+    <div class="section-title">
+      <h2 id="clips-title">主库 118 段全局精度分布与 44 名被试逐人对决</h2>
+      <span class="badge green">点击任意散点或被试柱条，直接跳转至顶部逐秒浏览器</span>
+    </div>
+    <div class="columns-equal">
+      <div>
+        <div class="chart-heading" style="margin-top:0">
+          <h3>118 段录像级真值 vs. 预测散点图</h3>
+          <div class="legend">
+            <span><i style="background:#0072b2"></i>队列 A · 24 人 (68 段)</span>
+            <span><i style="background:#009e73"></i>队列 B · 20 人 (50 段)</span>
+          </div>
+        </div>
+        <canvas id="clip-scatter" class="chart scatter-chart" aria-label="118段录像预测与真值心率散点图，点击加载对应录像" role="img"></canvas>
+      </div>
+      <div>
+        <div class="chart-heading" style="margin-top:0">
+          <h3>118 段录像 Bland-Altman 一致性分析（Pred − GT）</h3>
+          <div class="legend">
+            <span><i style="background:#1f313d"></i>均值偏差 Bias</span>
+            <span><i style="background:#d55e00"></i>±1.96 SD 一致性界限</span>
+          </div>
+        </div>
+        <canvas id="bland-altman" class="chart scatter-chart" aria-label="118段录像Bland-Altman误差分布图，点击加载对应录像" role="img"></canvas>
+      </div>
+    </div>
+    <p class="point-readout" id="clip-hover-info">点击上方任意一个录像圆点，即可将该段录像载入顶部浏览器查看逐秒曲线与曝光路由。</p>
+
+    <div class="chart-heading separated">
+      <h3 id="subject-chart-title">44 名被试逐秒 MAE 对比（红点 WSST-UNet → 蓝/绿柱本方案，43/44 人胜出）</h3>
+      <div class="controls compact" role="group" aria-label="切换被试对比基准">
+        <button data-subj-ref="wsst_unet" class="active" aria-pressed="true">对比 WSST-UNet (E=6)</button>
+        <button data-subj-ref="wsst_trans" aria-pressed="false">对比 WSST-TransUNet (E=6)</button>
+      </div>
+    </div>
+    <canvas id="subject-chart" class="chart subject-chart" aria-label="44名被试逐人MAE对比柱状图，点击切换被试" role="img"></canvas>
+    <p class="caption" id="subject-hover-info">按本方案当前模式被试级 MAE 从低到高排列；点击任意柱条即可筛选并查看该被试名下的全部录像。</p>
+  </section>
+
+  <!-- ================================================================== -->
+  <!-- SECTION 5: Key Technical Highlights & Engineering Q&A              -->
+  <!-- ================================================================== -->
+  <section class="card" id="highlights" aria-labelledby="highlights-title">
+    <div class="section-title">
+      <h2 id="highlights-title">核心技术问答：车载实时能力与架构优势</h2>
+      <span class="badge teal">直击车载量产落地与跨场景泛化痛点</span>
+    </div>
+    <div class="qa-grid">
+      <article class="qa-panel">
+        <span class="qa-tag">Q1 · 车载实时能力</span>
+        <h3>为什么传统 rPPG 在车载场景下难以做好实时监测，而本方案可以？</h3>
+        <p class="qa-lead">
+          <strong>核心结论：</strong>并非以往方法无法滑窗输出，而是一旦在车端切到「<strong>零未来帧实时滑窗</strong>」，往往同时暴露出<strong>滞后严重、遇颠簸光影剧烈跳变、算力负担过重</strong>三大痛点。本方案从算法范式与计算架构两方面实现了突破：
+        </p>
+        <ol class="qa-list">
+          <li>
+            <span class="qa-num">01</span>
+            <div>
+              <strong>算法范式不同（事后回溯 vs. 原生因果实时）</strong>
+              <p>传统滑窗法（如 <code>PhysNet</code> / <code>PhysFormer</code>）输出整窗平均心率，物理上天然滞后 <code>4–5 秒</code>，遇急刹、转头或树影闪烁时整窗波形易被污染跳变；近年瞬时心率基线（如 <code>WSST-UNet</code> / <code>TransUNet</code>）高度依赖双向时频图与事后整段回溯，一旦取消未来帧实时输出，其逐秒误差即恶化至 <code>3.92 BPM</code>。</p>
+            </div>
+          </li>
+          <li>
+            <span class="qa-num">02</span>
+            <div>
+              <strong>前端主动剔噪 + 后端置信度自适应因果追踪</strong>
+              <p>本方案不依赖长窗硬平均或事后回溯，而是在前端实时抑制过曝、欠曝与遮挡干扰，并结合每秒信号质量进行<strong>纯前向因果追踪</strong>：颠簸瞬态自动降权稳住心率，画面恢复后立即无延迟追回真值，全程<strong>零未来帧依赖</strong>（同条件实时在线 <code>1.98</code> vs <code>WSST 3.14 BPM</code>，零缓冲逐秒 <code>2.41</code> vs <code>3.92 BPM</code>）。</p>
+            </div>
+          </li>
+          <li>
+            <span class="qa-num">03</span>
+            <div>
+              <strong>轻量化架构带来真正的车端满帧实时算力</strong>
+              <p>传统 2D 时频图或 3D 视频大模型（如 <code>WSST-UNet</code> 达 <strong>374 万参数</strong>）在高频滑窗下对车机功耗与算力压力较大；本方案仅约 <strong>14 万参数（轻 26 倍）</strong>，单步推理仅约 <strong>6 ms</strong>，在车规嵌入式域控平台上即可轻松跑满实时。</p>
+            </div>
+          </li>
+        </ol>
+      </article>
+
+      <article class="qa-panel teal-accent">
+        <span class="qa-tag">Q2 · 核心技术贡献</span>
+        <h3>相比以往主流方案精度大幅领先，最核心的技术突破是什么？</h3>
+        <p class="qa-lead">
+          <strong>核心结论：</strong>跳出以往 rPPG「全靠大参数黑盒模型硬拟合视频像素」的路线，将<strong>光学物理先验、多曝光/区域自适应路由与因果生理追踪</strong>融入仅约 <strong>14 万参数</strong>的极轻统一架构，在车载复杂光影、颠簸与跨车型泛化上同时拉开代差：
+        </p>
+        <ol class="qa-list">
+          <li>
+            <span class="qa-num">01</span>
+            <div>
+              <strong>逐秒逐区域的自适应多曝光路由（攻克强逆光与阴阳脸）</strong>
+              <p>传统方案将整脸或固定曝光混合提取信号，局部过曝或暗部欠曝会直接污染脉搏波；本方案对面部 14 个区域逐秒独立选优，自动屏蔽失效曝光通道与遮挡干扰、从源头阻断饱和噪声，同时以<strong>单套架构无缝兼容 6 曝光与单曝光/空间复用相机</strong>。</p>
+            </div>
+          </li>
+          <li>
+            <span class="qa-num">02</span>
+            <div>
+              <strong>物理先验引导的抗干扰建模（攻克大模型过拟合与泛化差）</strong>
+              <p>前端主动抑制刚体转头与同相光照阴影冲击，后端紧扣真实心跳生理频域结构消除倍频/半频误锁，避免大模型死记训练人脸。仅以 <strong>1/26 参数量</strong>，在完全未见过的公开实车库 <code>PhysDrive</code> 上<strong>零样本直测即达 <code>5.99 BPM</code></strong>，直接超越原论文域内训练的 <code>PhysNet (6.29 BPM)</code>。</p>
+            </div>
+          </li>
+          <li>
+            <span class="qa-num">03</span>
+            <div>
+              <strong>可靠度感知的统一生理时序追踪（攻克颠簸失锁与实时/离线割裂）</strong>
+              <p>结合实时运动状态与信号质量动态调节置信权重，既有效杜绝路面颠簸引起的异常心率跳变，又让<strong>同一套部署权重原生同时胜任车载零未来帧实时输出与高精度离线分析</strong>。</p>
+            </div>
+          </li>
+        </ol>
+      </article>
+    </div>
+  </section>
+
+  <!-- ================================================================== -->
+  <!-- SECTION 6: Protocol & 10-Dataset Grand Master Ledger               -->
+  <!-- ================================================================== -->
+  <section class="card" id="protocol" aria-labelledby="protocol-title">
+    <h2 id="protocol-title">严格跨被试评测规范与 10 大自采 / 公开基准总表</h2>
+    <div class="protocol-flow">
+      <div><b>① 受试者严格隔离划分</b><span>同一人全部录像仅出现在单一折<br>杜绝跨录像身份信息泄漏</span></div>
+      <div><b>② 内层验证独立调优</b><span>训练折内切分独立验证集选优<br>外层测试折全程零参与</span></div>
+      <div><b>③ 外层独立重训推理</b><span>每折外层未见被试仅推理一次<br>合并全库完整测试结果</span></div>
+      <div><b>④ 多模式公平头对头</b><span>与 WSST-UNet / TransUNet<br>完全同数据、同划分、同指标对比</span></div>
+    </div>
+
+    <h3>1. 自采 44 人多曝光主库（merged44）本方案 vs. WSST 同台完整对照</h3>
+    <div class="scroll">
+      <table id="progression-table">
+        <thead>
+          <tr>
+            <th>评测系统</th>
+            <th>流数 / 参数</th>
+            <th>评估模式</th>
+            <th>1-Hz Macro MAE</th>
+            <th>1-Hz Pooled MAE</th>
+            <th>1-Hz RMSE</th>
+            <th>1-Hz r</th>
+            <th>高心率偏差 (≥95)</th>
+            <th>10s 窗 MAE</th>
+            <th>整段 Clip MAE</th>
+            <th>整段 Clip r</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <h3 class="spaced">2. 单套轻量化方案横跨 10 大自采与公开基准总表（附 WSST 同步对决）</h3>
+    <div class="scroll">
+      <table id="tmm-master-table">
+        <thead>
+          <tr>
+            <th>基准数据集</th>
+            <th>流</th>
+            <th>规模 (人/段/时)</th>
+            <th>本方案在线 (1Hz/Clip)</th>
+            <th>本方案离线 (1Hz/Clip)</th>
+            <th>离线 r</th>
+            <th>WSST-UNet (1Hz/Clip)</th>
+            <th>WSST-Trans (1Hz/Clip)</th>
+            <th>较 WSST-UNet (1Hz/Clip)</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>轻量化多曝光 / 单流 rPPG 心率监测评测演示 · 纯原生 HTML5 Canvas</footer>
+</main>
+<script defer src="data/overview.js?v=20261212-s48"></script>
+<script defer src="app.js?v=20261212-s48"></script>
+</body>
+</html>
